@@ -5,8 +5,8 @@ on:
       runner:
         description: 'Xcode 27 SDK, or compatibility build with the stable macOS image'
         type: choice
-        options: [xcode-27, macos-26]
-        default: xcode-27
+        options: [macos-26-intel, xcode-27, macos-26]
+        default: macos-26-intel
 permissions:
   contents: read
 jobs:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: ${{ inputs.runner == 'macos-26' && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.3.app/Contents/Developer' }}
+      DEVELOPER_DIR: ${{ inputs.runner == 'xcode-27' && '/Applications/Xcode_27.3.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install project generator
