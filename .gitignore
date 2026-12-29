@@ -11,4 +11,6 @@ clock/.theos/
 clock/packages/
 artifacts/
 anime-lockscreen/*.tendies
-native/
+native/.build/
+native/build/
+native/Tandy.xcodeproj/

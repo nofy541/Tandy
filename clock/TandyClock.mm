@@ -4,10 +4,12 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <rootless.h>
+#import <notify.h>
 
 static char TCOverlayKey;
 static NSString *const TCAnimationKey = @"app.tandy.clock.frames";
 static NSString *const TCPreferences = @"app.tandy.clock";
+static NSHashTable<UIView *> *TCHosts;
 
 @interface TCGlyph : NSObject
 @property (nonatomic, copy) NSArray *frames;
@@ -45,6 +47,24 @@ static NSString *const TCPreferences = @"app.tandy.clock";
 @end
 
 @implementation TandyClock
+
++ (void)prepareConnection {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        TCHosts = [NSHashTable weakObjectsHashTable];
+        static int pingToken, reloadToken;
+        notify_register_dispatch("app.tandy.clock.ping", &pingToken, dispatch_get_main_queue(), ^(int token) {
+            (void)token; notify_post("app.tandy.clock.pong");
+        });
+        notify_register_dispatch("app.tandy.clock.reload", &reloadToken, dispatch_get_main_queue(), ^(int token) {
+            (void)token;
+            CFPreferencesAppSynchronize((__bridge CFStringRef)TCPreferences);
+            for (UIView *host in TCHosts.allObjects) {
+                [TandyClock detachFromHost:host]; [host setNeedsLayout];
+            }
+        });
+    });
+}
 
 + (id)preference:(NSString *)key fallback:(id)fallback {
     id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)TCPreferences));
@@ -129,6 +149,7 @@ static NSString *const TCPreferences = @"app.tandy.clock";
 
 + (void)layoutInHost:(UIView *)host timeView:(UIView *)timeView {
     if (!NSThread.isMainThread || !host.window || !timeView || timeView.superview == nil) return;
+    [self prepareConnection]; [TCHosts addObject:host];
     if (![[self preference:@"enabled" fallback:@YES] boolValue]) { [self detachFromHost:host]; return; }
     TandyClock *clock = objc_getAssociatedObject(host, &TCOverlayKey);
     if (clock && clock.nativeTime != timeView) { [self detachFromHost:host]; clock = nil; }

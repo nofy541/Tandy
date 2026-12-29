@@ -1,0 +1,29 @@
+name: Build Tandy app
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Test clock calculations and artwork
+        run: |
+          sh scripts/check-clock.sh
+          python3 scripts/check-clock-artwork.py
+      - name: Test native archive and catalogue logic
+        run: swift test --package-path native
+      - name: Build unsigned iPhone app
+        run: bash scripts/build-tandy-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tandy-unsigned-IPA
+          path: artifacts/app/
+          if-no-files-found: error
+          retention-days: 7

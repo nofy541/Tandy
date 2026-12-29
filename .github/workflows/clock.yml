@@ -1,9 +1,6 @@
 name: Build Tandy Clock
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['clock/**', 'scripts/*clock*', '.github/workflows/clock.yml']
 permissions:
   contents: read
 jobs:

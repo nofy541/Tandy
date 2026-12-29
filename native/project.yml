@@ -1,0 +1,55 @@
+name: Tandy
+options:
+  deploymentTarget:
+    iOS: '27.3'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.2.0'
+    CURRENT_PROJECT_VERSION: '2'
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ''
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    exactVersion: 0.9.21
+targets:
+  Tandy:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Vendor
+        excludes: ['*.txt', 'LICENSE*']
+      - path: Resources
+    dependencies:
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tandy.personalize
+        INFOPLIST_FILE: Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge.h
+        CODE_SIGN_ENTITLEMENTS: Tandy.entitlements
+        TARGETED_DEVICE_FAMILY: '1,2'
+        GENERATE_INFOPLIST_FILE: NO
+        CLANG_ENABLE_OBJC_ARC: YES
+        SWIFT_STRICT_CONCURRENCY: minimal
+  TandyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/TandyCoreTests]
+    dependencies:
+      - target: Tandy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.tandy.personalize.tests
+schemes:
+  Tandy:
+    build:
+      targets:
+        Tandy: all
+        TandyTests: [test]
+    test:
+      targets: [TandyTests]
