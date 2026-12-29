@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Tandy",
+    "slug": "tandy",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.tandy.wallpapers",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "web": {
+      "name": "Tandy",
+      "bundler": "metro"
+    },
+    "plugins": ["expo-document-picker", "expo-sharing"]
+  }
+}

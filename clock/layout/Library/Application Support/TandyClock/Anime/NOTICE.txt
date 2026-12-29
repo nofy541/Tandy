@@ -1,0 +1,4 @@
+Anime digit artwork from tr3tol/FlexClock, commit d83bab703d5ea2b99c4cbbc574a1ad53b43e4d55.
+https://github.com/tr3tol/FlexClock
+Upstream source: GNU GPL v3. Bundled digit artwork is NOT covered by that license and remains the property of its respective authors, as stated in the upstream README.
+This port preserves the original GIF files and their provenance. No ownership of the artwork is claimed.

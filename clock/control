@@ -1,0 +1,9 @@
+Package: app.tandy.clock
+Name: Tandy Clock
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Animated HH:MM:SS replacement inside SpringBoard. Requires an existing compatible tweak loader; stock iOS 27.3 installation is not supported.
+Maintainer: Tandy
+Author: Tandy
+Section: Tweaks
+Depends: firmware (>= 18.0), mobilesubstrate

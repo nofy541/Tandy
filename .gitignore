@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+playwright-report/
+test-results/
+*.log
+.env*
+.research/
+.toolchains/
+clock/.theos/
+clock/packages/
+artifacts/
+anime-lockscreen/*.tendies
+native/

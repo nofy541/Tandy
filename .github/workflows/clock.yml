@@ -1,0 +1,38 @@
+name: Build Tandy Clock
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['clock/**', 'scripts/*clock*', '.github/workflows/clock.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/check-clock.sh
+      - run: python3 scripts/check-clock-artwork.py
+  compile:
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: brew install make ldid dpkg
+      - name: Get Theos
+        run: git clone --recursive --depth 1 https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+      - name: Build and verify arm64e system module
+        run: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          export THEOS="$RUNNER_TEMP/theos"
+          bash scripts/build-clock-macos.sh
+      - name: Save build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: TandyClock-iOS27.3
+          path: artifacts/clock/
+          if-no-files-found: error
+          retention-days: 7
+      # No install, device access or public release step.
