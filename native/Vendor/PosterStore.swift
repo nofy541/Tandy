@@ -107,6 +107,11 @@ enum PosterStore {
         }
         let preferencePath = container.appendingPathComponent("Library/Preferences/com.apple.PosterBoard.unprotectedUserDefaults.plist").path
         let originalPreferences = state.gallery?.existed == true ? try Data(contentsOf: baseline.galleryURL) : nil
+        if let originalPreferences {
+            guard (try PropertyListSerialization.propertyList(from: originalPreferences, options: [], format: nil)) is [String: Any] else {
+                throw TandyError.message("Исходная копия настроек галереи имеет неверный формат.")
+            }
+        }
         let currentPreferences = state.gallery != nil ? try Hotd0g.readOptional(preferencePath) : nil
         let currentManifest = try manifestData()
         let undoRoot = TandyPaths.backups.appendingPathComponent("reset-\(UUID().uuidString)")

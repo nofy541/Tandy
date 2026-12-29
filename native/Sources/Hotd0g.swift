@@ -49,7 +49,7 @@ enum Hotd0g {
     static func readOptional(_ path: String) throws -> Data? {
         try serialized {
             let result = hd_read_file(path)
-            if (result["errnoValue"] as? NSNumber)?.int32Value == ENOENT { return nil }
+            if result["stage"] as? String == "open", (result["errnoValue"] as? NSNumber)?.int32Value == ENOENT { return nil }
             try check(result); return result["data"] as? Data
         }
     }
