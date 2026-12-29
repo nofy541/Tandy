@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$(uname -s)" = Darwin
 : "${THEOS:?Set THEOS to a complete Theos installation}"
+task_sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+if test "$task_sdk_version" != 27.3; then
+    printf 'Expected iPhoneOS SDK 27.3; got %s\n' "$task_sdk_version" >&2
+    exit 1
+fi
 mkdir -p artifacts/clock
 make -C clock package FINALPACKAGE=1 TARGET=iphone:clang:latest:27.3
 cp clock/packages/*.deb artifacts/clock/
