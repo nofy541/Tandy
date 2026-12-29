@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 struct Wallpaper: Codable, Identifiable, Hashable {
     let id: String

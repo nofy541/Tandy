@@ -210,6 +210,7 @@ enum PosterStore {
                     // pack again overwrites its descriptor instead of adding a
                     // duplicate wallpaper. Computed before the id is randomized.
                     let name = ext == mercuryExt ? folder.lastPathComponent : stableName(for: folder)
+                    guard UUID(uuidString: name) != nil else { throw TandyError.message("Папка дескриптора должна иметь идентификатор UUID.") }
                     if ext != mercuryExt { randomizeID(in: folder) }
                     if ext == collectionsExt { normalizeCollectionsDescriptor(in: folder) }
                     // Collections wallpapers go to EXACTLY ONE provider: the
@@ -516,6 +517,7 @@ enum PosterStore {
         try ensureDirectory(dest)
         let items = try fm.contentsOfDirectory(at: src, includingPropertiesForKeys: [.isDirectoryKey], options: [])
         for item in items where !isJunk(item) {
+            guard try item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { throw TandyError.message("Символическая ссылка в дескрипторе не поддерживается.") }
             let target = dest.appendingPathComponent(item.lastPathComponent)
             if isDirectory(item) {
                 try copyTree(from: item, to: target)
@@ -530,6 +532,10 @@ enum PosterStore {
     private static func removeTree(at url: URL) throws {
         try? Hotd0g.grant(url.path)
         let path = url.path
+        if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
+            try Hotd0g.remove(path)
+            return
+        }
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: path, isDirectory: &isDir) else { return }
         if isDir.boolValue {
@@ -741,7 +747,8 @@ enum PosterStore {
                         guard var entry = lockAndHome[key] as? [String: Any] else { continue }
                         let type = (entry["type"] as? String) ?? ""
                         if type == "ParameterizedCA" || entry["assetFileName"] != nil {
-                            if let assetName = entry["assetFileName"] as? String {
+                            if let assetName = entry["assetFileName"] as? String,
+                               (try? SafeArchive.validatePath(assetName)) != nil {
                                 let caURL = wpDir.appendingPathComponent(assetName, isDirectory: true)
                                 if caBundleHasFloatingCutout(at: caURL) { hasParameterizedFloating = true }
                             }
@@ -758,7 +765,8 @@ enum PosterStore {
                         }
                         let rawFloating = (entry["floatingAnimationFileNameKey"] as? String)
                             ?? (entry["floatingAnimationFileName"] as? String)
-                        if let flName = rawFloating, !flName.localizedStandardContains("Clownfish") {
+                        if let flName = rawFloating, !flName.localizedStandardContains("Clownfish"),
+                           (try? SafeArchive.validatePath(flName)) != nil {
                             let oldFLURL = wpDir.appendingPathComponent(flName, isDirectory: true)
                             let isLegacySamaeName = flName.hasPrefix("7400.WWDC_2022_Floating")
                                 || flName.hasPrefix("7401.WWDC_2022_Dark_Floating")

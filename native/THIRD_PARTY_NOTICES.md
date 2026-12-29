@@ -2,8 +2,8 @@
 
 `Vendor/UPSTREAM.txt` pins the exact Samae revision. `Hotd0gShim.h`,
 `Hotd0gShim.m`, `bookmark.h` and `bookmark.m` are copied with their original
-copyright and licensing notices. `PosterStore.swift` is adapted from that
-Trailing whitespace in `bookmark.m` is normalized without changing its code.
+copyright and licensing notices. Trailing whitespace in `bookmark.m` is
+normalized without changing its code. `PosterStore.swift` is adapted from that
 revision, with a comment identifying Tandy's changes. Global reset methods
 were removed; bounded ZIP extraction, a separate app manifest, readback,
 transaction rollback and app-local backups were added.

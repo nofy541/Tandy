@@ -36,4 +36,19 @@ final class ArchiveTests: XCTestCase {
         XCTAssertThrowsError(try Catalog.parse(bad, category: "custom"))
         XCTAssertFalse(Catalog.allowed(URL(string: "http://raw.githubusercontent.com/a")!))
     }
+
+    func testSymlinkRejectedBeforeWriting() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let zip = root.appendingPathComponent("link.tendies")
+        let archive = try Archive(url: zip, accessMode: .create)
+        let target = Data("../../outside".utf8)
+        try archive.addEntry(with: "link", type: .symlink, uncompressedSize: Int64(target.count), provider: { position, size in
+            target.subdata(in: Int(position)..<min(Int(position) + size, target.count))
+        })
+        let output = root.appendingPathComponent("out")
+        XCTAssertThrowsError(try SafeArchive.extract(zip, to: output))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
+    }
 }
