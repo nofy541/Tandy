@@ -46,6 +46,114 @@ enum PosterError: LocalizedError {
 /// store. One shared instance; all protected I/O is funneled through Hotd0g.
 enum PosterStore {
     struct Report { let written: Int }
+    struct Restoration: Identifiable {
+        let id = UUID()
+        let removeCount: Int
+        let restoreCount: Int
+        let gallery: Bool
+        let date: Date
+        fileprivate let approvedData: Data
+    }
+    private static let baseline = WallpaperBaselineStore()
+    private static func baselineIdentity(_ container: URL) throws -> (id: UUID, version: Int) {
+        guard let id = UUID(uuidString: container.lastPathComponent),
+              let version = Int(extensionsRoot(container: container).deletingLastPathComponent().lastPathComponent) else {
+            throw TandyError.message("Не удалось определить исходное хранилище обоев.")
+        }
+        return (id, version)
+    }
+    private static func manifestData() throws -> Data? {
+        fm.fileExists(atPath: manifestURL.path) ? try Data(contentsOf: manifestURL) : nil
+    }
+    private static func captureDescriptor(_ container: URL, provider: String, id: String, source: URL) throws {
+        let identity = try baselineIdentity(container)
+        try baseline.captureDescriptor(containerID: identity.id, version: identity.version,
+                                       manifest: manifestData(), provider: provider, id: id, source: source)
+    }
+    static func restorationPlan() throws -> Restoration {
+        guard let saved = try baseline.read(), !saved.state.descriptors.isEmpty || saved.state.gallery != nil else {
+            throw TandyError.message("Нет сохранённых изменений обоев для возврата.")
+        }
+        return Restoration(removeCount: saved.state.descriptors.filter { !$0.existed }.count,
+                           restoreCount: saved.state.descriptors.filter { $0.existed }.count,
+                           gallery: saved.state.gallery != nil, date: saved.state.created, approvedData: saved.data)
+    }
+    static func restoreOriginalWallpapers(_ plan: Restoration) throws {
+        guard let saved = try baseline.read(), saved.data == plan.approvedData else {
+            throw TandyError.message("Список изменений обновился. Заново откройте подтверждение возврата.")
+        }
+        let state = saved.state
+        let container = try findContainer()
+        let identity = try baselineIdentity(container)
+        guard identity.id == state.containerID, identity.version == state.storeVersion else {
+            throw TandyError.message("iOS изменила хранилище PosterBoard. Исходная копия сохранена; автоматический возврат отменён.")
+        }
+        // Validate every destination and saved source before making changes.
+        for entry in state.descriptors {
+            let destination = descriptorsURL(container: container, ext: entry.provider).appendingPathComponent(entry.id)
+            try Hotd0g.grant(destination.deletingLastPathComponent().path)
+            if fm.fileExists(atPath: destination.path) {
+                guard (try? Data(contentsOf: destination.appendingPathComponent(originMarkerFilename))) == Data("tandy".utf8) else {
+                    throw TandyError.message("Обои \(entry.id) изменены вне Tandy. Автоматический возврат отменён.")
+                }
+            }
+            if entry.existed {
+                let source = baseline.backupURL(entry)
+                guard isDirectory(source), (try source.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else {
+                    throw TandyError.message("Исходная копия пакета отсутствует или повреждена.")
+                }
+            }
+        }
+        let preferencePath = container.appendingPathComponent("Library/Preferences/com.apple.PosterBoard.unprotectedUserDefaults.plist").path
+        let originalPreferences = state.gallery?.existed == true ? try Data(contentsOf: baseline.galleryURL) : nil
+        let currentPreferences = state.gallery != nil ? try Hotd0g.readOptional(preferencePath) : nil
+        let currentManifest = try manifestData()
+        let undoRoot = TandyPaths.backups.appendingPathComponent("reset-\(UUID().uuidString)")
+        try fm.createDirectory(at: undoRoot, withIntermediateDirectories: true)
+        var undo: [(destination: URL, backup: URL?)] = []
+        var preferencesTouched = false, manifestTouched = false
+        do {
+            for entry in state.descriptors {
+                let destination = descriptorsURL(container: container, ext: entry.provider).appendingPathComponent(entry.id)
+                let backup = undoRoot.appendingPathComponent("descriptor-\(undo.count)")
+                let exists = fm.fileExists(atPath: destination.path)
+                if exists { try fm.copyItem(at: destination, to: backup) }
+                undo.append((destination, exists ? backup : nil))
+                try removeTree(at: destination)
+                if entry.existed { try copyTree(from: baseline.backupURL(entry), to: destination) }
+            }
+            if state.gallery != nil {
+                if let currentPreferences { try currentPreferences.write(to: undoRoot.appendingPathComponent("gallery-before-reset.plist")) }
+                preferencesTouched = true
+                if let originalPreferences { try Hotd0g.writeCreating(preferencePath, originalPreferences) }
+                else { try Hotd0g.remove(preferencePath) }
+                guard try Hotd0g.readOptional(preferencePath) == originalPreferences else { throw TandyError.message("Не удалось проверить возврат настроек галереи.") }
+            }
+            manifestTouched = true
+            try restoreManifest(state.originalManifest)
+            // Move the entire baseline only after every restoration succeeds.
+            // It remains available for a retry if the operation is interrupted.
+            try fm.moveItem(at: baseline.root, to: undoRoot.appendingPathComponent("OriginalState"))
+        } catch {
+            let originalError = error
+            var failures: [String] = []
+            for item in undo.reversed() {
+                do { try removeTree(at: item.destination); if let backup = item.backup { try copyTree(from: backup, to: item.destination) } }
+                catch { failures.append(item.destination.lastPathComponent) }
+            }
+            if preferencesTouched {
+                do { if let currentPreferences { try Hotd0g.writeCreating(preferencePath, currentPreferences) } else { try Hotd0g.remove(preferencePath) } }
+                catch { failures.append("настройки галереи") }
+            }
+            if manifestTouched { do { try restoreManifest(currentManifest) } catch { failures.append("журнал Tandy") } }
+            if !failures.isEmpty { throw TandyError.message("Возврат прерван; откат неполный: \(failures.joined(separator: ", ")). Копии: Backups/\(undoRoot.lastPathComponent). Причина: \(originalError.localizedDescription)") }
+            throw originalError
+        }
+    }
+    private static func restoreManifest(_ data: Data?) throws {
+        if let data { try fm.createDirectory(at: manifestURL.deletingLastPathComponent(), withIntermediateDirectories: true); try data.write(to: manifestURL, options: .atomic) }
+        else if fm.fileExists(atPath: manifestURL.path) { try fm.removeItem(at: manifestURL) }
+    }
 
     static func refreshGallery() throws {
         let container = try findContainer()
@@ -71,6 +179,8 @@ enum PosterStore {
         if !providers.contains(activeProvider) { providers.append(activeProvider) }
         values["PersistedPosterContainerBundleIdentifiers"] = providers
         let output = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+        let identity = try baselineIdentity(container)
+        try baseline.captureGallery(containerID: identity.id, version: identity.version, manifest: manifestData(), original: original)
         do {
             try Hotd0g.writeCreating(path, output)
             guard try Hotd0g.readOptional(path) == output else { throw TandyError.message("Проверка настроек галереи не пройдена.") }
@@ -233,6 +343,7 @@ enum PosterStore {
                         try fm.copyItem(at: destination, to: backup)
                     }
                     rollback.append((destination, existed ? backup : nil))
+                    try captureDescriptor(container, provider: target, id: name, source: destination)
                     try writeDescriptor(at: folder, container: container, ext: target, name: name)
                     log("wrote descriptor from \(folder.lastPathComponent) → \(target) [\(name)]")
                     written += 1
@@ -268,6 +379,7 @@ enum PosterStore {
         let container = try findContainer(log: log)
         let dir = descriptorsURL(container: container, ext: item.ext).appendingPathComponent(item.id)
         try? Hotd0g.grant(dir.path)
+        try captureDescriptor(container, provider: item.ext, id: item.id, source: dir)
         var savedBackup: URL?
         if fm.fileExists(atPath: dir.path) {
             guard (try? Data(contentsOf: dir.appendingPathComponent(originMarkerFilename))) == Data("tandy".utf8) else {

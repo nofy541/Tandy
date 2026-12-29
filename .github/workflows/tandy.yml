@@ -21,6 +21,8 @@ jobs:
           python3 scripts/check-clock-artwork.py
       - name: Test native archive and catalogue logic
         run: swift test --package-path native
+      - name: Parse all native Swift sources
+        run: swiftc -frontend -parse native/Sources/*.swift native/Sources/Core/*.swift native/Vendor/PosterStore.swift
   test-and-build:
     needs: core-tests
     runs-on: ${{ inputs.runner }}

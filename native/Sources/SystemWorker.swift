@@ -29,6 +29,12 @@ final class SystemWorker: @unchecked Sendable {
             try PosterStore.refreshGallery()
         }
     }
+    func restorationPlan() async throws -> PosterStore.Restoration {
+        try await run { try PosterStore.restorationPlan() }
+    }
+    func restoreWallpapers(_ plan: PosterStore.Restoration) async throws {
+        try await run { try Hotd0g.prepare(); try PosterStore.restoreOriginalWallpapers(plan) }
+    }
     func clockSettings(_ data: Data) async throws {
         try await run {
             try Hotd0g.prepare()

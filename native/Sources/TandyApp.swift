@@ -249,6 +249,7 @@ struct AccessView: View {
     @EnvironmentObject var model: AppModel
     @State private var folderPicker = false
     @State private var refreshConfirmation = false
+    @State private var restoration: PosterStore.Restoration?
     var body: some View {
         NavigationStack {
             Form {
@@ -263,6 +264,13 @@ struct AccessView: View {
                     Text("Откройте «Настройки → Обои → Добавить новые обои» или удерживайте экран блокировки. Найдите пакет в «Коллекциях» / «Специально для вашего iPhone» и добавьте его.")
                     Button("Обновить галерею обоев") { refreshConfirmation = true }.disabled(model.busy != nil)
                     Text("Обновление очищает только временный кэш галереи и сохраняет флаги коллекций. Иногда требуется закрыть PosterBoard или перезагрузить iPhone вручную.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Вернуть исходное состояние") {
+                    Button("Вернуть обои как до Tandy", role: .destructive) {
+                        model.perform("Подготовка возврата обоев") { restoration = try await SystemWorker.shared.restorationPlan() }
+                    }.disabled(model.busy != nil)
+                    Text("Возврат использует исходные копии перед первым изменением каждого пакета. Сначала выберите штатные обои, если сейчас активен пакет Tandy. Локальная библиотека сохранится.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Данные") {
                     Text("Пакетов в каталоге: \(model.wallpapers.count)")
@@ -286,6 +294,22 @@ struct AccessView: View {
                 Button("Отмена", role: .cancel) {}
                 Button("Обновить") { model.perform("Обновление галереи") { try await SystemWorker.shared.refreshGallery(); model.message = "Кэш галереи обновлён. Повторно откройте системный выбор обоев." } }
             } message: { Text("Tandy сохранит резервную копию настроек PosterBoard и очистит временный кэш. Существующие системные коллекции не удаляются.") }
+            .alert("Вернуть обои как до Tandy?", isPresented: Binding(get: { restoration != nil }, set: { if !$0 { restoration = nil } })) {
+                Button("Отмена", role: .cancel) { restoration = nil }
+                Button("Вернуть", role: .destructive) {
+                    if let plan = restoration {
+                        model.perform("Возврат исходных обоев") {
+                            try await SystemWorker.shared.restoreWallpapers(plan)
+                            model.message = "Исходное состояние файлов обоев восстановлено. Повторно откройте системный выбор обоев. Библиотека и резервные копии сохранены."
+                        }
+                    }
+                    restoration = nil
+                }
+            } message: {
+                if let plan = restoration {
+                    Text("Убрать пакетов: \(plan.removeCount). Восстановить из исходных копий: \(plan.restoreCount). \(plan.gallery ? "Настройки галереи также будут восстановлены." : "") Перед возвратом Tandy сохранит текущее состояние для отката при ошибке.")
+                }
+            }
         }
     }
 }
