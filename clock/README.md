@@ -31,8 +31,9 @@ Objective-C++ и сгенерированный Logos-hook прошли пров
 для arm64 и arm64e с iPhoneOS SDK 16.5 и deployment target 18.0.
 Полноценная пригодная для установки сборка пока не получена:
 Linux-toolchain Theos использует старый arm64e ABI, и линкер сообщил
-`incompatible arm64e ABI compiler`. Сборка с Apple toolchain на macOS/Xcode
-не запускалась. В Makefile включён `-fatal_warnings`, чтобы такое предупреждение
+`incompatible arm64e ABI compiler`. Сборка с Apple toolchain перенесена
+в [GitHub Actions](https://github.com/nofy541/Tandy/actions/workflows/clock.yml).
+В Makefile включён `-fatal_warnings`, чтобы такое предупреждение
 не превратилось в внешне успешную сборку несовместимой библиотеки.
 При упаковке в `/mnt/c` также обнаружены Unix-права `777`; пакет нужно
 собирать на файловой системе с корректными Unix-правами.
@@ -67,9 +68,13 @@ Objective-C++/Logos средствами Clang для обеих архитек�
 make -C clock package
 ```
 
-Команда только создаёт пакет, не устанавливает его. Сборка также описана
-в `.github/workflows/clock.yml`; удалённый запуск из этой рабочей среды
-не выполнялся. Перед распространением GIF см. `ARTWORK.md`.
+Команда только создаёт пакет, не устанавливает его. Workflow
+`.github/workflows/clock.yml` выполняет проверки, собирает для deployment
+target iOS 27.3, проверяет наличие arm64e и подпись библиотеки, затем сохраняет
+`.deb`, `.dylib`, сведения об инструментарии и SHA-256 в артефакт
+`TandyClock-iOS27.3`. Используется SDK, фактически установленный на runner;
+его версия записывается в `BUILD-INFO.txt`. Сборка не подтверждает работу
+на iOS 27.3. Перед распространением GIF см. `ARTWORK.md`.
 
 Параметры читаются из домена `app.tandy.clock`:
 `enabled` (по умолчанию true), `seconds` (true), `animated` (true),
