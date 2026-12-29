@@ -275,7 +275,7 @@ struct AccessView: View {
                 Section("Данные") {
                     Text("Пакетов в каталоге: \(model.wallpapers.count)")
                     Button("Обновить каталог Cowabunga") { model.refresh() }.disabled(model.busy != nil)
-                    Text("Импортированные пакеты и резервные копии доступны в «Файлы → На iPhone → Tandy». Удаление приложения удаляет эти локальные копии.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Импортированные пакеты и резервные копии доступны в «Файлы → На iPhone → Tandy». Выполните возврат обоев до удаления приложения: удаление Tandy уничтожает эти локальные копии.").font(.footnote).foregroundStyle(.secondary)
                     if let log = model.logs.last { Text(log).font(.caption).textSelection(.enabled) }
                     ShareLink(item: model.logs.joined(separator: "\n")) { Label("Экспортировать журнал сеанса", systemImage: "square.and.arrow.up") }
                 }

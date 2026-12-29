@@ -45,6 +45,7 @@ enum PosterError: LocalizedError {
 /// Applies `.tendies` wallpaper packs to the on-device PosterBoard descriptor
 /// store. One shared instance; all protected I/O is funneled through Hotd0g.
 enum PosterStore {
+    private static let originMarkerFilename = ".tandy_origin"
     struct Report { let written: Int }
     struct Restoration: Identifiable {
         let id = UUID()
