@@ -145,6 +145,7 @@ struct LibraryView: View {
     @EnvironmentObject var model: AppModel
     @State private var importer = false
     @State private var install: LocalPackage?
+    @State private var preview: LocalPackage?
     @State private var removeInstalled: PosterStore.InstalledWallpaper?
     var body: some View {
         NavigationStack {
@@ -160,6 +161,7 @@ struct LibraryView: View {
                             Text(ByteCountFormatter.string(fromByteCount: Int64(package.bytes), countStyle: .file)).font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button("Установить в iOS") { install = package }.buttonStyle(.borderedProminent)
+                                Button { preview = package } label: { Image(systemName: "doc.text.magnifyingglass") }.buttonStyle(.bordered).accessibilityLabel("Посмотреть содержимое пакета")
                                 ShareLink(item: package.url) { Image(systemName: "square.and.arrow.up") }.buttonStyle(.bordered).accessibilityLabel("Экспортировать пакет")
                             }.disabled(model.busy != nil)
                         }.padding(.vertical, 6)
@@ -178,6 +180,7 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle("Библиотека")
+            .sheet(item: $preview) { PackagePreviewView(package: $0) }
             .fileImporter(isPresented: $importer, allowedContentTypes: [.data, .archive], allowsMultipleSelection: false) { result in
                 switch result { case .success(let urls): if let url = urls.first { model.importPackage(url) }; case .failure(let error): model.error = error.localizedDescription }
             }
