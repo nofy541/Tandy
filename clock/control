@@ -6,4 +6,4 @@ Description: Animated HH:MM:SS replacement inside SpringBoard. Requires an exist
 Maintainer: Tandy
 Author: Tandy
 Section: Tweaks
-Depends: firmware (>= 18.0), mobilesubstrate
+Depends: firmware (>= 27.3), mobilesubstrate
