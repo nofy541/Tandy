@@ -268,15 +268,29 @@ enum PosterStore {
         let container = try findContainer(log: log)
         let dir = descriptorsURL(container: container, ext: item.ext).appendingPathComponent(item.id)
         try? Hotd0g.grant(dir.path)
+        var savedBackup: URL?
         if fm.fileExists(atPath: dir.path) {
+            guard (try? Data(contentsOf: dir.appendingPathComponent(originMarkerFilename))) == Data("tandy".utf8) else {
+                throw TandyError.message("Метка Tandy у системного пакета отсутствует. Удаление отменено.")
+            }
             let backup = TandyPaths.backups.appendingPathComponent("removed-\(UUID().uuidString)")
             try fm.createDirectory(at: TandyPaths.backups, withIntermediateDirectories: true)
             try fm.copyItem(at: dir, to: backup)
-            try removeTree(at: dir)
+            savedBackup = backup
         }
-        var list = installedWallpapers()
-        list.removeAll { $0.id == item.id }
-        try saveManifest(list)
+        do {
+            try removeTree(at: dir)
+            var list = installedWallpapers()
+            list.removeAll { $0.id == item.id && $0.ext == item.ext }
+            try saveManifest(list)
+        } catch {
+            let originalError = error
+            if let backup = savedBackup {
+                do { try removeTree(at: dir); try copyTree(from: backup, to: dir) }
+                catch { throw TandyError.message("Удаление прервано, автоматический откат не завершён. Резервная копия: Backups/\(backup.lastPathComponent). Причина: \(originalError.localizedDescription)") }
+            }
+            throw originalError
+        }
         log("removed wallpaper \(item.name) [\(item.id)]")
     }
 
