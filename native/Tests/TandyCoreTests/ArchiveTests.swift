@@ -50,7 +50,7 @@ final class ArchiveTests: XCTestCase {
         let archive = try Archive(url: zip, accessMode: .create)
         let bytes = Data("wallpaper".utf8)
         // Explicit directory entries and URL-sensitive names occur in real packages.
-        try archive.addEntry(with: "обои 100%/", type: .directory, uncompressedSize: 0, provider: { _, _ in Data() })
+        try archive.addEntry(with: "обои 100%/", type: .directory, uncompressedSize: Int64(0), provider: { _, _ in Data() })
         let path = "обои 100%/versions/0/image #1.txt"
         try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(bytes.count), provider: { position, size in
             bytes.subdata(in: Int(position)..<min(Int(position) + size, bytes.count))
