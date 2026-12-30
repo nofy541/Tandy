@@ -50,7 +50,40 @@ Lara F2 заявляет iOS 27.0–27.2.1 и исключает 27.3+. Terminus
 - https://github.com/Ping-2o/lara-f2#supported-ios
 - https://github.com/Revealer-team/Terminus/blob/main/readme.md
 
-## Вариант с IPSW
+## Проверка декларативных часов в обоях — 30 декабря 2026
+
+Дополнительно проверен вариант, при котором часы рисовал бы штатный движок
+по данным пакета, без загрузки TandyClock в системный процесс.
+
+В просмотренном пакете `Cipher.tendies` из каталога SerStars/nugget-wallpapers
+найден `com.apple.posterkit.provider.instance.titleStyleConfiguration.plist`.
+Это NSKeyedArchiver с `PRPosterTitleStyleConfiguration` и
+`PRPosterSystemTimeFontConfiguration`: присутствуют `timeFontIdentifier`,
+`titleColor`, `timeNumberingSystem`. В данном пакете выбран
+`PRTimeFontIdentifierSoft`. Это описание оформления штатного времени;
+ресурсов сменных цифр или источника текущего времени для CAML в проверенных
+файлах этого пакета не обнаружено. Один пакет не описывает все возможности iOS.
+
+Для независимой проверки изучен `Camlo/Engine/PosterStyleGenerator.swift`
+проекта Kianuni/Camlo (Git blob `a1f46d71d8ed95d1075524be1506cd645152f3f6`).
+Его генератор записывает шесть встроенных идентификаторов шрифта и цвет
+в `titleStyleConfiguration`; он не реализует анимированные пользовательские
+цифры системных часов. Код не переносился в Tandy. Заявления о совместимости
+Camlo не являются проверкой на устройстве пользователя.
+
+Итог этой проверки: подтверждён формат оформления системных часов в пакете,
+но способ реализовать требуемые анимированные HH:MM:SS на stock iOS 27.3
+не получен. Зацикленная анимация обоев не является подтверждённой привязкой
+к текущему времени; её нельзя выдавать за работающие часы. Изменений
+системных файлов или функциональности приложения при этой проверке не было.
+
+Источники:
+
+- https://github.com/SerStars/nugget-wallpapers/blob/main/wallpapers/custom/Cipher.tendies
+- https://github.com/Kianuni/Camlo/blob/main/Camlo/Engine/PosterStyleGenerator.swift
+- https://github.com/Kianuni/Camlo/blob/main/docs/FEATURES_EN.md
+
+## Ограничения IPSW
 
 29 декабря 2026 года проверены ограничения по документации Apple, без загрузки
 образа и без попытки восстановления телефона. IPSW содержит системное ПО для
