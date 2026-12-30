@@ -10,6 +10,7 @@ import SwiftUI
     @Published var message: String?
     @Published var error: String?
     @Published var accessReady = false
+    @Published var showPosterBoardReload = false
     @Published var logs: [String] = []
     private let cache = TandyPaths.documents.appendingPathComponent("catalog.json")
     init() {
@@ -55,7 +56,22 @@ import SwiftUI
     func apply(_ package: LocalPackage) {
         perform("Установка системных обоев") {
             let count = try await SystemWorker.shared.apply(package)
-            self.message = "Записано и проверено дескрипторов: \(count). Откройте системный выбор обоев, раздел «Коллекции». Если пакет не появился, обновите галерею в разделе «Доступ»."
+            self.requestPosterBoardReload("Записано и проверено дескрипторов: \(count).")
+        }
+    }
+    func requestPosterBoardReload(_ message: String) {
+        self.message = message + " Откройте PosterBoard, смахните его карточку из переключателя приложений и заново откройте выбор обоев."
+        showPosterBoardReload = true
+    }
+    func openPosterBoard() {
+        guard busy == nil else { return }
+        error = nil
+        if TandyOpenPosterBoard() {
+            message = "Запуск PosterBoard запрошен. Откройте переключатель приложений и смахните карточку PosterBoard вверх. Затем откройте «Настройки → Обои → Добавить новые обои» и выберите пакет в коллекциях."
+            logs.append("PosterBoard: запрос открытия принят; закрытие карточки выполняется вручную.")
+        } else {
+            error = "iOS не разрешила открыть PosterBoard напрямую. В приложении «Команды» создайте команду с действием «Открыть приложение» → PosterBoard и запустите её. Затем смахните карточку PosterBoard из переключателя приложений. Если PosterBoard недоступен в списке, этот способ на вашей сборке iOS не подтверждён."
+            logs.append("PosterBoard: прямое открытие отклонено или API недоступен.")
         }
     }
     func checkAccess() {

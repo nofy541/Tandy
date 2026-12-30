@@ -22,6 +22,12 @@ struct RootView: View {
             AccessView().tabItem { Label("Доступ", systemImage: "iphone.badge.checkmark") }
         }
         .tint(.indigo)
+        .alert("Перезапустить PosterBoard", isPresented: $model.showPosterBoardReload) {
+            Button("Позже", role: .cancel) {}
+            Button("Открыть PosterBoard") { model.openPosterBoard() }
+        } message: {
+            Text("Откроется системное окно PosterBoard. Затем откройте переключатель приложений и смахните его карточку вверх. После этого заново откройте «Настройки → Обои → Добавить новые обои». Само открытие окна ещё не завершает обновление.")
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
                 if let busy = model.busy { HStack { ProgressView(); Text(busy).font(.subheadline) }.padding().frame(maxWidth: .infinity).background(.regularMaterial) }
@@ -191,7 +197,7 @@ struct LibraryView: View {
             .alert("Удалить из системной коллекции?", isPresented: Binding(get: { removeInstalled != nil }, set: { if !$0 { removeInstalled = nil } })) {
                 Button("Отмена", role: .cancel) { removeInstalled = nil }
                 Button("Удалить", role: .destructive) {
-                    if let item = removeInstalled { model.perform("Удаление системного пакета") { try await SystemWorker.shared.remove(item) } }
+                    if let item = removeInstalled { model.perform("Удаление системного пакета") { try await SystemWorker.shared.remove(item); model.requestPosterBoardReload("Пакет удалён из коллекции.") } }
                     removeInstalled = nil
                 }
             } message: { Text("Удаляется только пакет из журнала Tandy. Перед удалением будет сохранена резервная копия. Сначала выберите другие обои, если этот пакет сейчас активен.") }
@@ -263,7 +269,8 @@ struct AccessView: View {
                 Section("После установки") {
                     Text("Откройте «Настройки → Обои → Добавить новые обои» или удерживайте экран блокировки. Найдите пакет в «Коллекциях» / «Специально для вашего iPhone» и добавьте его.")
                     Button("Обновить галерею обоев") { refreshConfirmation = true }.disabled(model.busy != nil)
-                    Text("Обновление очищает только временный кэш галереи и сохраняет флаги коллекций. Иногда требуется закрыть PosterBoard или перезагрузить iPhone вручную.").font(.footnote).foregroundStyle(.secondary)
+                    Button("Открыть PosterBoard для перезапуска") { model.showPosterBoardReload = true }.disabled(model.busy != nil)
+                    Text("После установки откройте PosterBoard и смахните его карточку вверх из переключателя приложений. Затем заново откройте системный выбор обоев. Очистка кэша отдельной кнопкой не заменяет этот шаг.").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Вернуть исходное состояние") {
                     Button("Вернуть обои как до Tandy", role: .destructive) {
@@ -292,7 +299,7 @@ struct AccessView: View {
             }
             .alert("Обновить системную галерею?", isPresented: $refreshConfirmation) {
                 Button("Отмена", role: .cancel) {}
-                Button("Обновить") { model.perform("Обновление галереи") { try await SystemWorker.shared.refreshGallery(); model.message = "Кэш галереи обновлён. Повторно откройте системный выбор обоев." } }
+                Button("Обновить") { model.perform("Обновление галереи") { try await SystemWorker.shared.refreshGallery(); model.requestPosterBoardReload("Кэш галереи обновлён.") } }
             } message: { Text("Tandy сохранит резервную копию настроек PosterBoard и очистит временный кэш. Существующие системные коллекции не удаляются.") }
             .alert("Вернуть обои как до Tandy?", isPresented: Binding(get: { restoration != nil }, set: { if !$0 { restoration = nil } })) {
                 Button("Отмена", role: .cancel) { restoration = nil }
@@ -300,7 +307,7 @@ struct AccessView: View {
                     if let plan = restoration {
                         model.perform("Возврат исходных обоев") {
                             try await SystemWorker.shared.restoreWallpapers(plan)
-                            model.message = "Исходное состояние файлов обоев восстановлено. Повторно откройте системный выбор обоев. Библиотека и резервные копии сохранены."
+                            model.requestPosterBoardReload("Исходное состояние файлов обоев восстановлено. Библиотека и резервные копии сохранены.")
                         }
                     }
                     restoration = nil
