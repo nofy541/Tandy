@@ -37,6 +37,31 @@ final class ArchiveTests: XCTestCase {
         XCTAssertFalse(Catalog.allowed(URL(string: "http://raw.githubusercontent.com/a")!))
     }
 
+    func testExtractionThroughTemporaryDirectoryAlias() throws {
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: parent) }
+        let real = parent.appendingPathComponent("real directory")
+        try fm.createDirectory(at: real, withIntermediateDirectories: false)
+        let alias = parent.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: real)
+        let zip = parent.appendingPathComponent("test.tendies")
+        let archive = try Archive(url: zip, accessMode: .create)
+        let bytes = Data("wallpaper".utf8)
+        // Explicit directory entries and URL-sensitive names occur in real packages.
+        try archive.addEntry(with: "обои 100%/", type: .directory, uncompressedSize: 0, provider: { _, _ in Data() })
+        let path = "обои 100%/versions/0/image #1.txt"
+        try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(bytes.count), provider: { position, size in
+            bytes.subdata(in: Int(position)..<min(Int(position) + size, bytes.count))
+        })
+        for base in [real, alias] {
+            let output = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try SafeArchive.extract(zip, to: output)
+            XCTAssertEqual(try Data(contentsOf: output.appendingPathComponent(path)), bytes)
+        }
+    }
+
     func testSymlinkRejectedBeforeWriting() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

@@ -38,10 +38,20 @@ enum SafeArchive {
         guard count > 0 else { throw TandyError.message("Архив пуст.") }
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
         do {
+            // Canonicalize the existing extraction directory once. On Apple
+            // platforms temporary-directory aliases (e.g. /var and /private/var)
+            // must use the same representation on both sides of the boundary.
+            let extractionRoot = root.resolvingSymlinksInPath().standardizedFileURL
+            let rootComponents = extractionRoot.pathComponents
             var actualTotal = 0
             for entry in archive {
-                let destination = root.appendingPathComponent(entry.path).standardizedFileURL
-                guard destination.path.hasPrefix(root.standardizedFileURL.path + "/") else { throw TandyError.message("Путь выходит за пределы пакета.") }
+                let destination = extractionRoot.appendingPathComponent(entry.path)
+                    .standardizedFileURL.resolvingSymlinksInPath()
+                let components = destination.pathComponents
+                guard components.count > rootComponents.count,
+                      Array(components.prefix(rootComponents.count)) == rootComponents else {
+                    throw TandyError.message("Путь выходит за пределы пакета: \(entry.path.prefix(80))")
+                }
                 if entry.type == .directory {
                     try fm.createDirectory(at: destination, withIntermediateDirectories: true)
                 } else {
